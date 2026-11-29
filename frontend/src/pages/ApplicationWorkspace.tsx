@@ -2332,7 +2332,8 @@ export default function ApplicationWorkspace() {
       <Link to={returnTo.current} className="muted" style={{ fontSize: 14 }}>
         ← Back to applications
       </Link>
-      <Link to={`/applications/${id}/prepare?resume=1`} className="button primary" style={{ marginLeft: 16 }}>Continue application review</Link>
+      <Link to={`/applications/${id}/write`} className="button primary" style={{ marginLeft: 16 }}>Write or refine CV</Link>
+      <Link to={`/applications/${id}/prepare?resume=1`} className="button" style={{ marginLeft: 8 }}>Advanced evidence review</Link>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginTop: 12, flexWrap: 'wrap', gap: 12 }}>
         <div>

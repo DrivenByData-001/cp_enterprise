@@ -6,6 +6,7 @@ import Import from './Import'
 import AddTarget from './AddTarget'
 import RoleRequirements from './RoleRequirements'
 import RoleDetail from './RoleDetail'
+vi.mock('../components/RoleBriefPanel', () => ({ default: () => null }))
 import Comparison from './Comparison'
 import ComparisonActions from '../components/ComparisonActions'
 import { api, type ComparisonResult, type Role, type RoleListResponse, type TargetDraft, type ComparisonItem } from '../lib/api'

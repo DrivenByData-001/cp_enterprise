@@ -142,9 +142,10 @@ def test_schema_invalid_json_raises_schema_validation_error(monkeypatch):
 
 def test_provider_error_raises_provider_error(monkeypatch):
     import openai
+    import httpx
 
     def _boom(**kw):
-        raise openai.APIConnectionError(request=SimpleNamespace())
+        raise openai.APIConnectionError(request=httpx.Request('POST', 'https://example.test/completions'))
 
     monkeypatch.setattr(ai.OpenAI, "__init__", lambda self, *a, **kw: None)
     monkeypatch.setattr(

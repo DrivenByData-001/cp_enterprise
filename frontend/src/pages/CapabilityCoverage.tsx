@@ -120,6 +120,7 @@ export default function CapabilityCoveragePage() {
       </p>
 
       <ArchetypeSkillsRadar />
+      <p className="muted">“My evidence: 0” means no evidence is currently linked to that capability. Your career history may contain relevant experience that has not yet been mapped. CV writing reads your career evidence directly and does not require these counts to be filled in.</p>
       {error && <p style={{ color: 'var(--critical)' }}>{error}</p>}
       {loading && <p className="muted">Loading…</p>}
 

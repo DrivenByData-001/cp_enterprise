@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import RoleBriefPanel from '../components/RoleBriefPanel'
 import { Link, useNavigate, useLocation, useParams } from 'react-router-dom'
 import {
   api,
@@ -447,7 +448,7 @@ export default function RoleDetail() {
     setApplyError(null)
     try {
       const result = await api.createOrReopenApplication(role.id)
-      navigate(`/applications/${result.id}`)
+      navigate(`/applications/${result.id}/write`)
     } catch (e) {
       setApplyError(e instanceof Error ? e.message : String(e))
       setApplying(false)
@@ -527,6 +528,7 @@ export default function RoleDetail() {
         )}
       </div>
 
+      {!isTarget && <RoleBriefPanel roleId={role.id} />}
       {isTarget && role.is_plausible === false && (
         <div
           className="card"

@@ -427,3 +427,16 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); }
 .archetype-skills-table { width: 100%; min-width: 600px; border-collapse: collapse; margin: 12px 0 20px; }
 .archetype-skills-table caption { text-align: left; padding-bottom: 12px; }
 .archetype-skills-table th, .archetype-skills-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border, #ddd); }
+:root { --workflow-gap: 1rem; }
+.simple-workflow { max-width: 960px; margin: 0 auto; }
+.simple-workflow .card { margin-bottom: 1rem; }
+.simple-workflow label { display: block; margin: 12px 0; }
+.simple-workflow label input:not([type=checkbox]), .simple-workflow textarea, .simple-workflow select { display: block; width: 100%; margin-top: 6px; box-sizing: border-box; }
+.simple-workflow .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 16px 0; }
+.simple-workflow details { margin: 12px 0; }
+.simple-workflow summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+.posting-diff > div { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.posting-diff pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px; border: 1px solid var(--border); }
+.cv-preview li { margin-bottom: 10px; line-height: 1.65; }
+.cv-preview section { margin-bottom: 24px; }
+@media (max-width: 600px) { .posting-diff > div { grid-template-columns: 1fr; } }

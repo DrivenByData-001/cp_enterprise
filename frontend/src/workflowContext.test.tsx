@@ -12,6 +12,8 @@ import { keepWorkflow, readWorkflowContext, withWorkflow } from './lib/workflowC
 // API (and the heavyweight workspace page, covered in its own test) is mocked.
 
 vi.mock('./pages/ApplicationWorkspace', () => ({ default: () => <h1>Application workspace</h1> }))
+vi.mock('./components/RoleBriefPanel', () => ({ default: () => null }))
+vi.mock('./pages/ApplicationWriting', () => ({ default: () => <div>CV writing</div> }))
 vi.mock('./lib/api', () => ({
   api: {
     listApplications: vi.fn(), getApplication: vi.fn(), createOrReopenApplication: vi.fn(),
@@ -25,7 +27,7 @@ const REVIEW = { accepted: 1, unreviewed: 0, rejected: 0, unresolved_proposals: 
 const role = {
   id: 'role-1', node_type: 'posting', title: 'Head of Capital', organisation: 'An insurer', location: 'London',
   posting_date: '2026-01-15', career_track: null, similarity: 0.4, skills: [], legacy_skills: [], requirement_review: REVIEW,
-  extraction_status: 'ok',
+  extraction_status: 'ok', can_apply: true,
 } as unknown as Role
 
 function detail(roleId = 'role-1'): ApplicationDetail {
@@ -100,8 +102,8 @@ describe('pre-application intent (Applications → Opportunities)', () => {
     await waitFor(() => expect(loc()).toMatch(/^\/roles\/role-1\?intent=apply/))
     expect(activeNav()).toEqual(['Applications'])
     fireEvent.click(await screen.findByText('I want to apply'))
-    await waitFor(() => expect(loc()).toBe('/applications/app-1'))
-    expect(await screen.findByText('Application workspace')).toBeTruthy()
+    await waitFor(() => expect(loc()).toBe('/applications/app-1/write'))
+    expect(await screen.findByText('CV writing')).toBeTruthy()
     expect(api.createOrReopenApplication).toHaveBeenCalledTimes(1)
     expect(api.createOrReopenApplication).toHaveBeenCalledWith('role-1')
   })

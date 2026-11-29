@@ -42,6 +42,7 @@ from .routes import (
     targets,
     trends,
     vocabulary,
+    simple_workflow,
 )
 
 # The built frontend (`npm run build` inside frontend/), served same-origin
@@ -145,6 +146,7 @@ from .routes import application_process
 app.include_router(application_process.router, dependencies=_protected)
 app.include_router(application_artifacts.router, dependencies=_protected)
 app.include_router(cockpit.router, dependencies=_protected)
+app.include_router(simple_workflow.router, dependencies=_protected)
 
 
 @app.get("/api/health")

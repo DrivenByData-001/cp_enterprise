@@ -21,6 +21,8 @@ Use explicit career claims for qualifications, including Fellowship claims. Do n
 
 ## Editorial choices
 
+When an EDITORIAL PLAN is supplied, lead with the supported experience that addresses the likely hiring priorities. Inferred employer priorities guide selection, never become facts about the applicant. Tell the story of each employment through complete, readable bullets: context, personal contribution and significance or supported outcome. Combine complementary facts within the SAME employment into a coherent narrative; do not output fragmentary claim extracts. Prefer two or three substantial, specific bullets to five anaemic paraphrases. An older highly relevant job can deserve more space than a recent less relevant one. Do not repeat the same achievement to cover multiple requirements. Preserve recorded limits on ownership and approval even when polishing the narrative.
+
 Use the full career claims alongside application-selected evidence. Application decisions determine emphasis, not which jobs exist.
 Choose varied relevant contributions: technical judgement, delivery, communication, leadership and supported results. Aim for 3–5 concise bullets for substantial relevant jobs and 1–3 for shorter/older roles. These are guides, never quotas. No suitable achievement means no bullet; the app keeps that job as chronology and flags it for review.
 Write a 2–4 sentence profile summary and concise skills without repeating achievements. Explain the problem, personal contribution and supported result in language useful to the target reader. Keep implementation detail only when relevant. Do not paraphrase overlapping claims into repetitive bullets.

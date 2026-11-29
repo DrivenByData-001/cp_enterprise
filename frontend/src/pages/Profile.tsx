@@ -1,24 +1,15 @@
-import { Fragment, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, type Profile360Row } from '../lib/api'
 
-function RawFields({ row }: { row: Profile360Row }) {
-  const entries = Object.entries(row).filter(([k]) => k !== 'id' && k !== '_display')
-  if (entries.length === 0) return null
-  return (
-    <dl
-      className="muted"
-      style={{ fontSize: 12, margin: '10px 0 0', display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '3px 10px' }}
-    >
-      {entries.map(([k, v]) => (
-        <Fragment key={k}>
-          <dt style={{ fontWeight: 600 }}>{k}</dt>
-          <dd style={{ margin: 0, wordBreak: 'break-word' }}>
-            {v === null || v === undefined ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v)}
-          </dd>
-        </Fragment>
-      ))}
-    </dl>
-  )
+const hidden = /(^_|(^|_)(id|ids|uuid|hash|version|schema|source_refs|created_at|updated_at|model|prompt|confidence|embedding)($|_))/i
+function Narrative({ value, depth = 0 }: { value: unknown; depth?: number }) {
+  let content = value
+  if (typeof value === 'string') { try { content = JSON.parse(value) } catch { /* ordinary prose */ } }
+  if (content == null || depth > 5) return null
+  if (Array.isArray(content)) return <ul>{content.map((v, i) => <li key={i}><Narrative value={v} depth={depth + 1} /></li>)}</ul>
+  if (typeof content === 'object') return <>{Object.entries(content).filter(([key]) => !hidden.test(key)).map(([key, v]) => <section key={key}><h3>{key.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase())}</h3><Narrative value={v} depth={depth + 1} /></section>)}</>
+  if (typeof content !== 'string') return null
+  return <p style={{ whiteSpace: 'pre-wrap' }}>{content}</p>
 }
 
 export default function Profile() {
@@ -47,9 +38,7 @@ export default function Profile() {
     <div>
       <h1 style={{ fontSize: 22 }}>Your profile</h1>
       <p className="secondary">
-        Read-only: the current snapshot from profile360, the authoritative person-side evidence store. Authoring the
-        narrative happens in profile360's own tool, not here — this app only displays it and compares roles against
-        it.
+        Your career overview from Profile360. CV writing also reads the detailed evidence behind your career history.
       </p>
 
       {error && (
@@ -64,8 +53,7 @@ export default function Profile() {
         !error &&
         (snapshot ? (
           <div className="card">
-            <p style={{ marginTop: 0, whiteSpace: 'pre-wrap' }}>{snapshot._display}</p>
-            <RawFields row={snapshot} />
+            <Narrative value={snapshot.summary || snapshot.narrative_text || snapshot._display} />
           </div>
         ) : (
           <p className="muted">No profile360 snapshot found yet.</p>
@@ -82,8 +70,7 @@ export default function Profile() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {history.map((s) => (
                   <div key={s.id} className="card">
-                    <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{s._display}</p>
-                    <RawFields row={s} />
+                    <Narrative value={s.summary || s.narrative_text || s._display} />
                   </div>
                 ))}
               </div>

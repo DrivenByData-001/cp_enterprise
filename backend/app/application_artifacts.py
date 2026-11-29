@@ -232,6 +232,8 @@ def _episode_sort_key(episode: dict | None) -> _date:
 
 
 def _resolve_cv_content(cur, content: dict) -> dict:
+    if content.get('employment_snapshot'):
+        return content
     experience = content.get("experience") or []
     episode_ids = {e["episode_id"] for e in experience}
     episodes: dict[str, dict | None] = {}

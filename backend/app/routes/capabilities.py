@@ -61,8 +61,20 @@ def list_capabilities(status: str = "active", q: str | None = None):
     with db_cursor() as cur:
         cur.execute(query, params)
         rows = [_row_to_capability(r) for r in cur.fetchall()]
+        cur.execute("""
+            SELECT to_concept_id,
+              count(*) FILTER (WHERE status='accepted' AND necessity='core') AS core_component_count,
+              count(*) FILTER (WHERE status='accepted' AND COALESCE(necessity,'supporting')='supporting') AS supporting_component_count,
+              count(*) FILTER (WHERE status='accepted' AND necessity='contextual') AS contextual_component_count,
+              count(*) FILTER (WHERE status='proposed') AS proposed_component_count
+            FROM jobber.concept_edge WHERE relation='component_of' AND to_concept_id=ANY(%s::uuid[])
+            GROUP BY to_concept_id
+        """, ([r['id'] for r in rows],))
+        counts = {str(r['to_concept_id']): dict(r) for r in cur.fetchall()}
         for row in rows:
-            row.update(_component_summary(cur, row["id"]))
+            summary = counts.get(row['id'], {})
+            for key in ('core_component_count', 'supporting_component_count', 'contextual_component_count', 'proposed_component_count'):
+                row[key] = summary.get(key, 0)
     return rows
 
 

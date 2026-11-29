@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import RoleDetail from './RoleDetail'
+vi.mock('../components/RoleBriefPanel', () => ({ default: () => null }))
 import {
   api,
   type CareerDirection,
@@ -585,7 +586,7 @@ describe('Opportunity → Application (docs/34 §7)', () => {
       <MemoryRouter initialEntries={['/roles/role']}>
         <Routes>
           <Route path="/roles/:id" element={<RoleDetail />} />
-          <Route path="/applications/:id" element={<p>Application workspace</p>} />
+          <Route path="/applications/:id/write" element={<p>Application workspace</p>} />
         </Routes>
       </MemoryRouter>,
     )

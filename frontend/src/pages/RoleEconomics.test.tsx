@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import RoleDetail from './RoleDetail'
+vi.mock('../components/RoleBriefPanel', () => ({ default: () => null }))
 import { api, type Role, type RoleCompensationResponse } from '../lib/api'
 
 // Role/Target Detail's economic block (build §14). The rules these assert

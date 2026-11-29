@@ -16,6 +16,8 @@ const RoleDetail = lazy(() => import('./pages/RoleDetail'))
 const RoleEdit = lazy(() => import('./pages/RoleEdit'))
 const RoleRequirements = lazy(() => import('./pages/RoleRequirements'))
 const Import = lazy(() => import('./pages/Import'))
+const SimpleImport = lazy(() => import('./pages/SimpleImport'))
+const ApplicationWriting = lazy(() => import('./pages/ApplicationWriting'))
 const Profile = lazy(() => import('./pages/Profile'))
 const Profile360 = lazy(() => import('./pages/Profile360'))
 const Comparison = lazy(() => import('./pages/Comparison'))
@@ -144,6 +146,7 @@ function App() {
         <Route path="/opportunities" element={<Dashboard />} />
         <Route path="/applications" element={<Applications />} />
         <Route path="/applications/:id" element={<ApplicationWorkspace />} />
+        <Route path="/applications/:id/write" element={<ApplicationWriting />} />
         <Route path="/applications/:id/prepare/:stage?/:entity?" element={<ApplicationMode />} />
         <Route path="/space" element={<Space />} />
         <Route path="/trends" element={<Trends />} />
@@ -161,7 +164,8 @@ function App() {
         <Route path="/coverage" element={<CapabilityCoverage />} />
         <Route path="/profile360" element={<Profile360 />} />
         <Route path="/preferences" element={<Preferences />} />
-        <Route path="/import" element={<Import />} />
+        <Route path="/import" element={<SimpleImport />} />
+        <Route path="/import/advanced" element={<Import />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/roles/:id" element={<RoleDetail />} />
         <Route path="/roles/:id/edit" element={<RoleEdit />} />
