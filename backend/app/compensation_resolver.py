@@ -353,7 +353,7 @@ def _from_stated_observation(observation: dict, role: dict, supplementary: list[
         "reference_source": "posting_stated",
         "evidence_quality": "good" if observation["evidence_span"] else "moderate",
         "reason": (
-            f"The {headline} stated on this posting, reviewed against a verbatim quote from the source document."
+            f"The {headline} stated on this posting, checked against a verbatim quote from the source document."
             if observation["evidence_span"]
             else f"The {headline} stated on this posting (projected from the captured salary fields; no source quote recorded)."
         ),

@@ -422,7 +422,7 @@ def flatten_role_instance(role: dict) -> dict:
     return role
 
 
-def upsert_role_instance(cur, role_id: str | None, columns: dict, skills: list[dict]) -> str:
+def upsert_role_instance(cur, role_id: str | None, columns: dict, skills: list[dict], *, preserve_skills: bool = False) -> str:
     """Insert a new role_instance row, or overwrite an existing one's columns
     + skill observations. `columns` must already use production column names
     (instance_type/target_basis, not kind) — see `app_kind_to_instance_type`.
@@ -460,6 +460,8 @@ def upsert_role_instance(cur, role_id: str | None, columns: dict, skills: list[d
                 f"UPDATE jobber.role_instance SET {set_clause}, updated_at = now() WHERE id = %s",
                 [*role_cols.values(), role_id],
             )
+        if preserve_skills:
+            return role_id
         cur.execute("DELETE FROM jobber.role_skill_observation WHERE role_instance_id = %s", (role_id,))
 
     # Lazy import: keeps db.py free of a module-load-time dependency on

@@ -10,6 +10,7 @@ export function workflowError(error: unknown): string {
 export const post = <T,>(path: string, data: unknown = {}) => req<T>(`/workflow${path}`, { method: 'POST', body: JSON.stringify(data) })
 export type Brief = {
   purpose: string
+  import_warnings?: string[]
   dimensions: { name: string; requirements: string[]; source_quotes: string[] }[]
   hiring_priorities: { priority: string; reasoning: string; basis: string; source_quote: string }[]
   career_pathways: { role: string; route: string; how_this_role_helps: string; still_needed: string }[]

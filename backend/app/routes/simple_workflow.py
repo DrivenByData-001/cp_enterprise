@@ -62,8 +62,8 @@ def capture(payload: workflow.Capture):
 
 
 @router.post('/roles/{role_id}/analyse')
-def analyse(role_id: UUID):
-    return ai_call(workflow.analyse, str(role_id))
+def analyse(role_id: UUID, force: bool = False):
+    return ai_call(workflow.analyse, str(role_id), force=force)
 
 
 @router.get('/roles/{role_id}')

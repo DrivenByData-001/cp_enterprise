@@ -2,6 +2,7 @@
 import difflib
 import hashlib
 import json
+import re
 from datetime import date, datetime, timezone
 from typing import Literal
 
@@ -15,6 +16,7 @@ from .cv_career import employment_id
 from .db import create_document, db_cursor, to_json_param, upsert_role_instance
 from .models import JobPostingImport, Skill
 from .posting_persistence import posting_role_columns
+from .posting_compensation import PostingCompensationProposalItem, PostingCompensationValidationError, PostingCompensationSubjectError, accept_posting_compensation
 from .posting_url import canonical_url
 
 
@@ -64,6 +66,7 @@ class AnalysedPosting(BaseModel):
     is_job_posting: bool
     posting: WorkflowPosting
     brief: RoleBrief
+    compensation: list[PostingCompensationProposalItem] = Field(default_factory=list, max_length=10)
 
 
 class Story(BaseModel):
@@ -196,6 +199,10 @@ def capture(payload):
                    'posting_date': posting_date}
         if old:
             # Remove stale derived fields, not application history or immutable documents.
+            cur.execute("UPDATE jobber.compensation_observation SET review_status='rejected', "
+                        "source_note=COALESCE(source_note,'') || ' Source posting replaced.' "
+                        "WHERE role_instance_id=%s AND source_key LIKE 'posting_stated_import:%%' "
+                        "AND document_id<>%s AND review_status='accepted'", (old['id'], document))
             for key in ('description', 'requirements', 'responsibilities', 'summary', 'legacy_analysis', 'legacy_scores',
                         'salary_min', 'salary_max', 'salary_estimate_min', 'salary_estimate_max', 'currency', 'archetype_concept_id',
                         'application_closing_date', 'career_track', 'seniority_level', 'remote_type', 'employment_type', 'location', 'country'):
@@ -215,13 +222,13 @@ def validate_brief(brief, source):
         raise HTTPException(422, 'Role analysis included a quotation absent from the posting. Saved posting is unchanged; retry analysis.')
 
 
-def analyse(role_id):
+def analyse(role_id, force=False):
     with db_cursor() as cur:
         role = source_role(cur, role_id)
         rev = source_revision(role)
         cur.execute('SELECT * FROM jobber.role_workflow_brief WHERE role_instance_id=%s', (role_id,))
         existing = cur.fetchone()
-        if existing and existing['source_fingerprint'] == rev:
+        if not force and existing and existing['source_fingerprint'] == rev:
             return existing['content']
     source = role.get('source_document_text') or '\n'.join(role.get(k) or '' for k in ('description', 'requirements', 'responsibilities'))
     if not source.strip():
@@ -233,6 +240,29 @@ def analyse(role_id):
     if not result.output.is_job_posting or result.output.posting.metadata.extraction_status in ('failed', 'error'):
         raise HTTPException(422, 'No readable job specification was found. Replace the saved source with the actual posting text.')
     validate_brief(result.output.brief, source)
+    # Recover a plainly labelled salary range even if the AI omitted pay.
+    # The shared compensation validator still checks currency, units and figures.
+    if not result.output.compensation:
+        for sentence in re.split(r'(?<=[.!?])\s+|[\r\n]+', source):
+            if not re.search(r'\b(salary|pay range)\b', sentence, re.I):
+                continue
+            matches = list(re.finditer(r'([€£])\s*(\d{1,3}(?:,\d{3})+|\d{4,})(?![\d.])', sentence))
+            if len(matches) == 2 and matches[0][1] == matches[1][1]:
+                if not re.fullmatch(r'\s*(?:and|to|[-–—])\s*', sentence[matches[0].end():matches[1].start()], re.I):
+                    continue
+                low, high = [float(m[2].replace(',', '')) for m in matches]
+                if 0 < low <= high:
+                    result.output.compensation.append(PostingCompensationProposalItem(
+                        amount_min=low, amount_max=high, currency={'€': 'EUR', '£': 'GBP'}[matches[0][1]],
+                        component='base', pay_period='annual', employment_basis='unknown', evidence_span=sentence))
+    # Employer identity often appears only in the benefits/footer. Use a narrow,
+    # explicit employer statement as a fallback, never an email-domain guess.
+    if not result.output.posting.job.organisation:
+        result.output.posting.job.organisation = role.get('organisation')
+    if not result.output.posting.job.organisation:
+        employers = set(re.findall(r'\bthe work you do at ([A-Z][\w& .\'-]{1,80}?) will\b', source, re.I))
+        if len(employers) == 1:
+            result.output.posting.job.organisation = employers.pop().strip()
     with db_cursor() as cur:
         current = source_role(cur, role_id, lock=True)
         if source_revision(current) != rev:
@@ -241,7 +271,20 @@ def analyse(role_id):
             result.output.posting.job.posting_date = str(role['posting_date'])
         result.output.posting.metadata.url = role.get('source_url')
         columns = posting_role_columns(result.output.posting, str(role['document_id']) if role.get('document_id') else None)
-        upsert_role_instance(cur, role_id, columns, [s.model_dump() for s in result.output.posting.skills])
+        for field in ('salary_min', 'salary_max', 'currency'):
+            if columns.get(field) is None:
+                columns[field] = role.get(field)
+        upsert_role_instance(cur, role_id, columns, [s.model_dump() for s in result.output.posting.skills],
+                             preserve_skills=bool(force and existing))
+        compensation_warnings = []
+        for item in result.output.compensation:
+            try:
+                saved_pay = accept_posting_compensation(cur, role_id, item.model_dump(), automatic=True)
+                if saved_pay['created'] and item.component == 'base' and item.pay_period == 'annual':
+                    cur.execute('UPDATE jobber.role_instance SET salary_min=%s,salary_max=%s,currency=%s WHERE id=%s',
+                                (item.amount_min, item.amount_max, item.currency, role_id))
+            except (PostingCompensationValidationError, PostingCompensationSubjectError) as exc:
+                compensation_warnings.append(f'Pay details could not be verified: {exc}')
         # Register the captured document as processed in the shared pipeline too;
         # otherwise the corpus processor could create a second role from it.
         cur.execute('INSERT INTO jobber.extraction_run '
@@ -254,6 +297,7 @@ def analyse(role_id):
                      len(result.output.posting.model_dump_json()), to_json_param(result.output.posting.model_dump(mode='json')),
                      role_id, 'Simplified workflow: requirement dimensions and hiring priorities retained in role_workflow_brief.'))
         content = result.output.brief.model_dump()
+        content['import_warnings'] = compensation_warnings
         rev = source_revision(source_role(cur, role_id))
         cur.execute('INSERT INTO jobber.role_workflow_brief(role_instance_id,source_fingerprint,content,model) VALUES (%s,%s,%s,%s) '
                     'ON CONFLICT(role_instance_id) DO UPDATE SET source_fingerprint=EXCLUDED.source_fingerprint,content=EXCLUDED.content,model=EXCLUDED.model,updated_at=now()',

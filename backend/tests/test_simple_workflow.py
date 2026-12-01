@@ -37,6 +37,72 @@ def save(client, **kwargs):
     return response.json()['id']
 
 
+def test_import_recovers_footer_employer_and_salary_in_economics(client, monkeypatch):
+    source = TEXT + '\nThe work you do at Aviva will make a real difference to our customers.\nThe expected pay range for this role will fall between €80,000 and €109,000 and salary offered will commensurate with candidate level of skills and experience.\nGenerous pension matching up to 14% if you contribute 8%.\nAnnual performance related bonus.'
+    role = save(client, text=source)
+    output = analysed()
+    output.posting.job.organisation = None
+    monkeypatch.setattr(workflow, 'run_json_task', lambda **kwargs: result(output))
+    for suffix in ('', '?force=true'):
+        response = client.post(f'/api/workflow/roles/{role}/analyse{suffix}')
+        assert response.status_code == 200, response.text
+        assert response.json()['import_warnings'] == []
+    with db.db_cursor() as cur:
+        cur.execute('SELECT organisation,salary_min,salary_max,currency FROM jobber.role_instance WHERE id=%s', (role,))
+        saved = cur.fetchone()
+        assert saved['organisation'] == 'Aviva'
+        assert (saved['salary_min'], saved['salary_max'], saved['currency']) == (80000, 109000, 'EUR')
+        cur.execute('SELECT * FROM jobber.compensation_observation WHERE role_instance_id=%s', (role,))
+        rows = cur.fetchall()
+        assert len(rows) == 1
+        assert (rows[0]['amount_min'], rows[0]['amount_max'], rows[0]['currency']) == (80000, 109000, 'EUR')
+        assert rows[0]['review_status'] == 'accepted'
+        assert rows[0]['reviewed_at'] is None
+        assert rows[0]['evidence_span'] in source
+        from app.compensation_resolver import resolve_role_compensation
+        economics = resolve_role_compensation(cur, role)
+        assert (economics['amount_min'], economics['amount_max'], economics['currency']) == (80000, 109000, 'EUR')
+        cur.execute("UPDATE jobber.compensation_observation SET review_status='rejected' WHERE id=%s", (rows[0]['id'],))
+    assert client.post(f'/api/workflow/roles/{role}/analyse?force=true').status_code == 200
+    with db.db_cursor() as cur:
+        cur.execute('SELECT review_status FROM jobber.compensation_observation WHERE role_instance_id=%s', (role,))
+        assert [r['review_status'] for r in cur.fetchall()] == ['rejected']
+        cur.execute("UPDATE jobber.compensation_observation SET review_status='accepted' WHERE role_instance_id=%s", (role,))
+    with db.db_cursor() as cur:
+        current = workflow.source_role(cur, role)
+    workflow.capture(workflow.Capture(text=TEXT, action='replace', existing_id=role,
+                                     expected_revision=workflow.source_revision(current)))
+    with db.db_cursor() as cur:
+        cur.execute('SELECT review_status FROM jobber.compensation_observation WHERE role_instance_id=%s', (role,))
+        assert [r['review_status'] for r in cur.fetchall()] == ['rejected']
+
+
+def test_import_does_not_record_monthly_salary_as_annual(client, monkeypatch):
+    role = save(client, text=TEXT + '\nSalary €8,000 to €10,000 per month.')
+    monkeypatch.setattr(workflow, 'run_json_task', lambda **kwargs: result(analysed()))
+    response = client.post(f'/api/workflow/roles/{role}/analyse')
+    assert response.status_code == 200, response.text
+    assert response.json()['import_warnings']
+    with db.db_cursor() as cur:
+        cur.execute('SELECT count(*) AS n FROM jobber.compensation_observation WHERE role_instance_id=%s', (role,))
+        assert cur.fetchone()['n'] == 0
+
+
+def test_import_rejects_pension_mislabelled_as_bonus(client, monkeypatch):
+    span = 'Pension contribution matching up to 14%.'
+    role = save(client, text=TEXT + '\n' + span)
+    output = analysed()
+    output.compensation = [workflow.PostingCompensationProposalItem(
+        bonus_pct=14, currency='EUR', component='bonus_pct', pay_period='annual', evidence_span=span)]
+    monkeypatch.setattr(workflow, 'run_json_task', lambda **kwargs: result(output))
+    response = client.post(f'/api/workflow/roles/{role}/analyse')
+    assert response.status_code == 200, response.text
+    assert response.json()['import_warnings']
+    with db.db_cursor() as cur:
+        cur.execute('SELECT count(*) AS n FROM jobber.compensation_observation WHERE role_instance_id=%s', (role,))
+        assert cur.fetchone()['n'] == 0
+
+
 def test_url_normalisation_and_public_address(monkeypatch):
     assert canonical_url('https://Example.com/job/12/?utm_source=x&id=7#top') == 'https://example.com/job/12?id=7'
     assert canonical_url('https://example.com/job?id=8') != canonical_url('https://example.com/job?id=7')
@@ -96,6 +162,9 @@ def test_analysis_failure_keeps_posting_and_accept_all_is_idempotent(client, mon
         response = client.post(f'/api/workflow/roles/{role}/accept-terms')
         assert response.status_code == 200, response.text
     assert all(t['accepted'] for t in client.get(f'/api/workflow/roles/{role}').json()['terms'])
+    terms = client.get(f'/api/workflow/roles/{role}').json()['terms']
+    assert client.post(f'/api/workflow/roles/{role}/analyse?force=true').status_code == 200
+    assert client.get(f'/api/workflow/roles/{role}').json()['terms'] == terms
 
 
 def test_cv_without_preparation_gates_is_grounded_versioned_and_downloadable(client, monkeypatch):

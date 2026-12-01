@@ -61,6 +61,12 @@ Tests cover duplicate detection, selected merges, revision conflicts, retained h
 
 The supplied private CV examples informed the editorial structure (profile, employment bullets, capabilities and qualifications); their contents are not checked into the repository. A live quality comparison against those examples remains a rollout evaluation. No deployment or production data modification is part of this change.
 
+## Import correction: employer and advertised pay
+
+The simplified analysis reads employer identity from the entire source, including benefits and closing paragraphs. It captures stated compensation with verbatim source evidence and automatically writes validated observations to Economics. Automatically captured pay has distinct provenance and no human review timestamp; refreshes preserve existing pay review decisions. Unsupported or unverifiable pay produces an inline warning without blocking the role import. Pension percentages and unspecified bonuses are not numeric salary or bonus observations.
+
+For an already analysed role, use **Understand this role → Refresh role analysis**. This reruns extraction against the saved source without creating a duplicate role and preserves its terminology decisions. Updated/replaced source documents retire pay automatically captured from their old versions. Deploy both frontend and backend from the workflow branch; this correction needs no new migration. Automated regression coverage uses the Aviva €80,000–€109,000 excerpt, monthly salary rejection, pension/bonus separation, pay review preservation and the Economics resolver.
+
 ## Follow-on work
 
 - Reusable, user-editable career story packets across applications, with stable wording and source lineage.

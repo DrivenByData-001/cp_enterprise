@@ -15,6 +15,13 @@ const application = { id: 'app', role_instance_id: 'role', title: 'Valuation Act
 function setup() { render(<MemoryRouter initialEntries={['/import']}><Routes><Route path="/import" element={<SimpleImport />} /><Route path="/roles/:id" element={<div>Saved role</div>} /><Route path="/applications/:id/write" element={<ApplicationWriting />} /></Routes></MemoryRouter>) }
 
 describe('direct posting to CV workflow', () => {
+  it('refreshes existing analysis and displays unverified pay warnings', async () => {
+    vi.mocked(req).mockResolvedValue({ role: { id: 'role' }, brief: { ...brief, import_warnings: ['Pay details could not be verified'] }, terms: [] })
+    render(<RoleBriefPanel roleId="role" />)
+    fireEvent.click(await screen.findByText('Refresh role analysis'))
+    await waitFor(() => expect(req).toHaveBeenCalledWith('/workflow/roles/role/analyse?force=true', expect.objectContaining({ method: 'POST' })))
+    expect((await screen.findByRole('alert')).textContent).toContain('Pay details could not be verified')
+  })
   it('fetches a URL, saves and analyses once, then automatically writes a CV without a checklist', async () => {
     let generated = false
     vi.mocked(req).mockImplementation(async (path, opts) => {

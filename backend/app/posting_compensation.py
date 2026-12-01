@@ -9,10 +9,13 @@ monolithic JSON posting analysis:
   `extraction_run` (success or failure, same provenance convention as
   metadata enrichment and requirement extraction) and returns a **proposal**.
   It writes no `compensation_observation` row at all.
-- `accept_posting_compensation` is the only writer. A human has reviewed —
+- `accept_posting_compensation` is the only writer. By default a human has reviewed —
   and may have edited — the proposed figures, so the row it creates is born
   `review_status='accepted'` with `basis='posting_stated'`, which is what
   makes it authoritative for the compensation resolver's tier 1.
+- The simplified importer can automatically accept source-validated figures,
+  with distinct provenance and no human review timestamp. Existing review
+  decisions are preserved; unsupported figures are reported to the user.
 - Rejecting a *proposal* is simply not accepting it. Because a proposal is
   never persisted, declining one leaves nothing behind.
 - Rejecting, correcting or re-accepting an *accepted* posting-stated
@@ -771,7 +774,7 @@ def _source_key(role_instance_id: str, validated: dict) -> str:
     return f"posting_stated_reviewed:{role_instance_id}:{digest}"
 
 
-def accept_posting_compensation(cur, role_instance_id: str, item: dict) -> dict:
+def accept_posting_compensation(cur, role_instance_id: str, item: dict, *, automatic: bool = False) -> dict:
     """Create the accepted, source-backed `posting_stated` observation.
 
     `item` is whatever the reviewer confirmed — the AI proposal unchanged
@@ -785,8 +788,25 @@ def accept_posting_compensation(cur, role_instance_id: str, item: dict) -> dict:
     role, document = _load_role_and_document(cur, role_instance_id)
     fallback_currency = _role_currency(cur, role_instance_id, role)
     validated = _validate_accept(item, document, fallback_currency=fallback_currency)
+    if automatic:
+        span = validated['evidence_span']
+        if validated['component'] == 'bonus_pct':
+            if not re.search(r'\bbonus\b', span, re.I) or re.search(r'\bpension\b', span, re.I):
+                raise PostingCompensationValidationError('Quote the bonus separately from pension benefits before recording its percentage')
+        elif validated['currency'] not in _currencies_in_span(span):
+            raise PostingCompensationValidationError('The pay quotation needs an unambiguous currency for automatic import')
     market_id = get_or_create_market_by_country(cur, role["country"])
     source_key = _source_key(role_instance_id, validated)
+    if automatic:
+        # A retry must never undo a rejection or overwrite a human correction.
+        cur.execute("SELECT id FROM jobber.compensation_observation WHERE role_instance_id=%s "
+                    "AND (document_id=%s OR document_id IS NULL) AND component=%s AND pay_period=%s AND basis='posting_stated' LIMIT 1",
+                    (role_instance_id, document['id'], validated['component'], validated['pay_period']))
+        prior = cur.fetchone()
+        if prior:
+            return {'id': str(prior['id']), 'created': False}
+        source_key = source_key.replace('posting_stated_reviewed:', 'posting_stated_import:') + ':' + str(document['id'])
+        validated['source_note'] = 'Automatically captured during AI import and validated against the original posting; not human reviewed.'
 
     cur.execute(
         """
@@ -794,7 +814,7 @@ def accept_posting_compensation(cur, role_instance_id: str, item: dict) -> dict:
             (source_key, role_instance_id, document_id, market_id, component, pay_period, employment_basis,
              currency, amount_min, amount_max, bonus_pct, basis, review_status, observed_at, evidence_span,
              source_note, reviewed_at)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'posting_stated', 'accepted', %s, %s, %s, now())
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'posting_stated', 'accepted', %s, %s, %s, CASE WHEN %s THEN NULL ELSE now() END)
         ON CONFLICT (source_key) DO UPDATE SET
             review_status = 'accepted', reviewed_at = now()
         RETURNING id, (xmax = 0) AS inserted
@@ -803,7 +823,7 @@ def accept_posting_compensation(cur, role_instance_id: str, item: dict) -> dict:
             source_key, role_instance_id, str(document["id"]), market_id, validated["component"],
             validated["pay_period"], validated["employment_basis"], validated["currency"],
             validated["amount_min"], validated["amount_max"], validated["bonus_pct"], document["source_date"],
-            validated["evidence_span"], validated["source_note"],
+            validated["evidence_span"], validated["source_note"], automatic,
         ),
     )
     row = cur.fetchone()

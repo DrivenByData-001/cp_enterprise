@@ -17,6 +17,8 @@ export default function RoleBriefPanel({ roleId }: { roleId: string }) {
     {error && <p role="alert">{error}</p>}
     {!data?.brief ? <><p>See the main requirements, likely hiring priorities and potential next career moves.</p><button disabled={busy} onClick={() => run('analyse')}>{busy ? 'Reading the role…' : 'Analyse role'}</button></> : <>
       <p>{data.brief.purpose}</p>
+      {data.brief.import_warnings?.map((warning, i) => <p role="alert" key={i}>{warning}</p>)}
+      <button disabled={busy} onClick={() => run('analyse?force=true')}>{busy ? 'Reading the role…' : 'Refresh role analysis'}</button>
       <details><summary>Likely hiring priorities</summary>{data.brief.hiring_priorities.map((p, i) => <div key={i}><h3>{p.priority} <small>({p.basis})</small></h3><p>{p.reasoning}</p><blockquote>{p.source_quote}</blockquote></div>)}</details>
       <details><summary>Independent requirements</summary>{data.brief.dimensions.map((d, i) => <div key={i}><h3>{d.name}</h3><ul>{d.requirements.map((r, j) => <li key={j}>{r}</li>)}</ul></div>)}</details>
       <details><summary>Where this role could lead</summary><p className="muted">Possible pathways inferred from the role, rather than promised promotions.</p>{data.brief.career_pathways.map((p, i) => <div key={i}><h3>{p.role} <small>({p.route})</small></h3><p>{p.how_this_role_helps}</p><p><strong>To make the move:</strong> {p.still_needed}</p></div>)}{!data.brief.career_pathways.length && <p>No specific pathway identified.</p>}</details>
