@@ -1,0 +1,31 @@
+.role-kernel-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 12px 0;
+}
+
+.role-kernel-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.role-kernel-table caption {
+  text-align: left;
+  padding-bottom: 12px;
+}
+
+.role-kernel-table th,
+.role-kernel-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 12px;
+  border-bottom: 1px solid var(--gridline);
+  overflow-wrap: anywhere;
+}
+
+.role-kernel-table th:nth-child(2) { width: 22%; }
+.role-kernel-table td:nth-child(3) { width: 45%; }
+.role-kernel-table ul { margin: 0; padding-left: 18px; }
+.role-kernel-table li + li { margin-top: 6px; }

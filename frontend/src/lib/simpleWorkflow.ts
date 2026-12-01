@@ -11,7 +11,7 @@ export const post = <T,>(path: string, data: unknown = {}) => req<T>(`/workflow$
 export type Brief = {
   purpose: string
   import_warnings?: string[]
-  dimensions: { name: string; requirements: string[]; source_quotes: string[] }[]
+  dimensions: { name: string; requirements: string[]; source_quotes: string[]; test_question?: string | null }[]
   hiring_priorities: { priority: string; reasoning: string; basis: string; source_quote: string }[]
   career_pathways: { role: string; route: string; how_this_role_helps: string; still_needed: string }[]
 }

@@ -31,6 +31,17 @@ def analysed():
                   'career_pathways': [{'role': 'Head of valuation', 'route': 'progression', 'how_this_role_helps': 'Develops reporting judgement.', 'still_needed': 'Broader leadership experience.'}]}})
 
 
+def test_role_kernel_has_no_axis_cap_and_preserves_every_requirement():
+    payload = analysed().brief.model_dump()
+    payload['dimensions'] = [dict(name=f'Axis {i}', requirements=[f'Requirement {i}'],
+                                  test_question=f'Can you demonstrate skill {i}?', source_quotes=['Lead valuation reporting.'])
+                             for i in range(1, 21)]
+    brief = workflow.RoleBrief.model_validate(payload)
+    assert len(brief.dimensions) == 20
+    assert workflow.requirement_index(brief.model_dump())['D20R1'] == 'Requirement 20'
+    assert brief.dimensions[-1].test_question == 'Can you demonstrate skill 20?'
+
+
 def save(client, **kwargs):
     response = client.post('/api/workflow/postings', json={'text': TEXT, **kwargs})
     assert response.status_code == 200, response.text

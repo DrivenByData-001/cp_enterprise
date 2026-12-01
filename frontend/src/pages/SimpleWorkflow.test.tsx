@@ -15,6 +15,23 @@ const application = { id: 'app', role_instance_id: 'role', title: 'Valuation Act
 function setup() { render(<MemoryRouter initialEntries={['/import']}><Routes><Route path="/import" element={<SimpleImport />} /><Route path="/roles/:id" element={<div>Saved role</div>} /><Route path="/applications/:id/write" element={<ApplicationWriting />} /></Routes></MemoryRouter>) }
 
 describe('direct posting to CV workflow', () => {
+  it('shows every kernel axis in a comparison table with test questions', async () => {
+    const dimensions = Array.from({ length: 8 }, (_, i) => ({ name: `Axis ${i + 1}`, requirements: [`Requirement ${i + 1}`], source_quotes: [], test_question: `Can you demonstrate skill ${i + 1}?` }))
+    vi.mocked(req).mockResolvedValue({ role: { id: 'role' }, brief: { ...brief, dimensions }, terms: [] })
+    render(<RoleBriefPanel roleId="role" />)
+    const table = await screen.findByRole('table', { name: 'Independent requirements of this role' })
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(8)
+    expect(screen.getByRole('columnheader', { name: 'Test question' })).toBeTruthy()
+    expect(screen.getByText('Can you demonstrate skill 8?')).toBeTruthy()
+    expect(screen.queryByText('Refresh role analysis to add test questions to this saved analysis.')).toBeNull()
+  })
+
+  it('renders old saved kernels without inventing test questions', async () => {
+    vi.mocked(req).mockResolvedValue({ role: { id: 'role' }, brief, terms: [] })
+    render(<RoleBriefPanel roleId="role" />)
+    expect(await screen.findByRole('table')).toBeTruthy()
+    expect(screen.getByText('Refresh role analysis to add test questions to this saved analysis.')).toBeTruthy()
+  })
   it('refreshes existing analysis and displays unverified pay warnings', async () => {
     vi.mocked(req).mockResolvedValue({ role: { id: 'role' }, brief: { ...brief, import_warnings: ['Pay details could not be verified'] }, terms: [] })
     render(<RoleBriefPanel roleId="role" />)

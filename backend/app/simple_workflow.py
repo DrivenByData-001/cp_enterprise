@@ -28,6 +28,7 @@ class Dimension(BaseModel):
     name: str
     requirements: list[str] = Field(min_length=1, max_length=12)
     source_quotes: list[str] = Field(min_length=1)
+    test_question: str | None = None
 
 
 class HiringPriority(BaseModel):
@@ -47,7 +48,7 @@ class CareerExit(BaseModel):
 
 class RoleBrief(BaseModel):
     purpose: str
-    dimensions: list[Dimension] = Field(min_length=1, max_length=6)
+    dimensions: list[Dimension] = Field(min_length=1)
     hiring_priorities: list[HiringPriority] = Field(min_length=1, max_length=5)
     career_pathways: list[CareerExit] = Field(default_factory=list, max_length=5)
 
